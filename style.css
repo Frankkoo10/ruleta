@@ -26,7 +26,7 @@ body {
 .rl-back-img:hover, .rl-btn-img:hover { transform: scale(1.1); }
 .img-logo { height: 40px; width: auto; transform: scale(1.5); }
 .img-info { height: 35px; width: auto; transform: scale(1);}
-.rl-title-container { flex-grow: 1; text-align: center; transform: scale(1.4);}
+.rl-title-container { flex-grow: 1; text-align: center; ;}
 .img-titulo { height: 50px; width: auto; }
 .rl-saldo-chip {
   background: #1c1330; border: 1px solid var(--gold-dark); border-radius: 10px;
