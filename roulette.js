@@ -29,7 +29,7 @@ function construirMesa() {
   BETS = {};
   const refs = [];
 
-function celda(texto, claseColor, betId, numeros, mult, gridCol, gridRow) {
+  function celda(texto, claseColor, betId, numeros, mult, gridCol, gridRow) {
     const div = document.createElement('div');
     div.className = 'rl-cell ' + claseColor;
     div.id = 'cell-' + betId; 
@@ -109,6 +109,7 @@ function construirHotspots(mesa, celdaNum, numMap, celda00, celda0) {
   function agregar(id, numeros, mult, x, y, w, h, forma) {
     const hs = document.createElement('div');
     hs.className = 'rl-hotspot rl-hotspot-' + forma;
+    hs.dataset.bet = id; // Clave para el Drag & Drop
     hs.style.left = x + 'px'; hs.style.top = y + 'px'; hs.style.width = w + 'px'; hs.style.height = h + 'px';
     hs.title = numeros.join('-');
     hs.addEventListener('click', (e) => { e.stopPropagation(); onClickApuesta(id); });
@@ -157,9 +158,9 @@ function construirHotspots(mesa, celdaNum, numMap, celda00, celda0) {
 
 // ===== Lógica de Apuestas y Límites =====
 function obtenerLimite(betId, bet) {
-  if (bet.mult === 35) return 20000; // Pleno (20k)
-  if (betId === 'red' || betId === 'black' || betId.startsWith('c-')) return Infinity; // Colores y Filas/Columnas sin límite
-  return 10000; // Todo el resto (10k)
+  if (bet.mult === 35) return 20000;
+  if (betId === 'red' || betId === 'black' || betId.startsWith('c-')) return Infinity;
+  return 10000;
 }
 
 function onClickApuesta(betId) {
@@ -196,14 +197,95 @@ function pintarFicha(betId) {
     stack.dataset.bet = betId;
     stack.style.left = bet.punto.x + 'px';
     stack.style.top = bet.punto.y + 'px';
+    
+    // Eventos para arrastrar (Drag and Drop)
+    stack.addEventListener('pointerdown', iniciarArrastreFicha);
+    
     capa.appendChild(stack);
   }
   const monto = apuestas[betId];
-  // Mostrar valores simplificados si es muy alto
   let txt = monto;
   if (monto >= 10000) txt = (monto/1000) + 'k';
   else if (monto >= 1000) txt = (monto/1000).toFixed(1).replace('.0','') + 'k';
   stack.textContent = txt;
+}
+
+// ===== ARRASTRE DE FICHAS (Drag and drop cross-device) =====
+let dragClone = null;
+let dragBetId = null;
+
+function iniciarArrastreFicha(e) {
+  if (girando) return;
+  const stack = e.currentTarget;
+  dragBetId = stack.dataset.bet;
+  
+  dragClone = stack.cloneNode(true);
+  dragClone.classList.add('chip-clone');
+  document.body.appendChild(dragClone);
+  
+  moverClon(e);
+  stack.style.opacity = '0.3';
+  
+  document.addEventListener('pointermove', onPointerMove, { passive: false });
+  document.addEventListener('pointerup', onPointerUp);
+}
+
+function moverClon(e) {
+  if (!dragClone) return;
+  dragClone.style.left = e.clientX + 'px';
+  dragClone.style.top = e.clientY + 'px';
+}
+
+function onPointerMove(e) {
+  e.preventDefault();
+  moverClon(e);
+}
+
+function onPointerUp(e) {
+  document.removeEventListener('pointermove', onPointerMove);
+  document.removeEventListener('pointerup', onPointerUp);
+  
+  if (!dragClone) return;
+  
+  // Buscar qué hay abajo (ocultamos el clon un ms para ver atrás)
+  dragClone.style.display = 'none';
+  const elem = document.elementFromPoint(e.clientX, e.clientY);
+  
+  let destBetId = null;
+  if (elem) {
+    const hotspot = elem.closest('.rl-hotspot');
+    const cell = elem.closest('.rl-cell');
+    if (hotspot && hotspot.dataset.bet) destBetId = hotspot.dataset.bet;
+    else if (cell && cell.id) destBetId = cell.id.replace('cell-', '');
+  }
+
+  const monto = apuestas[dragBetId];
+  
+  if (destBetId && destBetId !== dragBetId) {
+     const bet = BETS[destBetId];
+     if (bet) {
+         const limite = obtenerLimite(destBetId, bet);
+         const actual = apuestas[destBetId] || 0;
+         if (actual + monto <= limite) {
+            apuestas[destBetId] = actual + monto;
+            delete apuestas[dragBetId];
+         } else {
+            mostrarAviso('Límite superado en la zona de destino.');
+         }
+     }
+  } else if (!elem || !elem.closest('.rl-mesa')) {
+     // Si la tira fuera de la mesa, se elimina
+     delete apuestas[dragBetId]; 
+  }
+  
+  dragClone.remove();
+  dragClone = null;
+  dragBetId = null;
+  
+  const capa = el('rl-chip-layer');
+  capa.innerHTML = '';
+  Object.keys(apuestas).forEach(pintarFicha);
+  actualizarResumen();
 }
 
 function limpiarMesa() {
@@ -222,13 +304,32 @@ function actualizarResumen() {
   el('rl-girar').disabled = total <= 0 || girando;
 }
 
+function duplicarApuesta() {
+  if (girando) return;
+  const total = totalApostado();
+  if (total === 0) { mostrarAviso('No tenés fichas en la mesa para duplicar.'); return; }
+  if (total * 2 > saldoActual) { mostrarAviso('No te alcanza el saldo para duplicar.'); return; }
+  
+  // Validar límites
+  let limiteSuperado = false;
+  for (const [id, monto] of Object.entries(apuestas)) {
+     if (monto * 2 > obtenerLimite(id, BETS[id])) limiteSuperado = true;
+  }
+  if (limiteSuperado) { mostrarAviso('Duplicar pasaría el límite de mesa en alguna apuesta.'); return; }
+
+  for (const id in apuestas) { apuestas[id] *= 2; }
+  const capa = el('rl-chip-layer');
+  capa.innerHTML = '';
+  Object.keys(apuestas).forEach(pintarFicha);
+  actualizarResumen();
+}
+
 // ===== Rueda 3D Dinámica =====
 function construirRueda() {
   const wheel = el('rl-wheel');
   wheel.innerHTML = '';
   const gradParts = [];
   const wrap = document.querySelector('.rl-wheel-wrap');
-  // Toma el tamaño por CSS para que siempre quede proporcional
   const wrapSize = wrap.clientWidth || 290; 
   const labelRadius = wrapSize * 0.397;
 
@@ -269,7 +370,6 @@ function girarRuedaHasta(numeroGanador, callback) {
 
   ball.classList.remove('asentada'); wrap.classList.add('girando');
   
-  // Medidas dinámicas para que la bolita encaje sin importar el tamaño de pantalla
   const wrapSize = wrap.clientWidth || 290;
   const radioExterno = (wrapSize / 2) * 0.88; 
   const radioFinal = wrapSize * 0.397;
@@ -295,7 +395,7 @@ function girarRuedaHasta(numeroGanador, callback) {
   requestAnimationFrame(frame);
 }
 
-// ===== Flujo principal =====
+// ===== Flujo principal (Modificado para guardado de recargas) =====
 async function girar() {
   if (girando) return;
   const total = totalApostado();
@@ -311,52 +411,54 @@ async function girar() {
   ultimaJugada = { ...apuestas };
   const apuestasActuales = { ...apuestas };
 
-  saldoActual -= total;
-  await actualizarSaldoDB(saldoActual);
-  await registrarTransaccion(usuario.id, 'apuesta_ruleta', -total, saldoActual, 'Apuesta en Ruleta Americana');
-  pintarSaldo();
-
+  // CALCULAR MATEMÁTICA ANTES DE GIRAR PARA PREVENIR ERRORES SI CIERRAN LA PÁGINA
   const buf = new Uint32Array(1);
   crypto.getRandomValues(buf);
   const numeroGanador = ORDEN_RUEDA[buf[0] % ORDEN_RUEDA.length];
 
-  girarRuedaHasta(numeroGanador, async () => {
-    
+  let premio = 0;
+  Object.entries(apuestasActuales).forEach(([id, monto]) => {
+    const bet = BETS[id];
+    if (bet && bet.numeros.includes(numeroGanador)) premio += monto * (bet.mult + 1);
+  });
+
+  saldoActual = saldoActual - total + premio; // Saldo final resuelto
+
+  // Guardamos en local un estado de "Giro Pendiente"
+  const estadoPendiente = { numeroGanador, premio, timestamp: Date.now() };
+  localStorage.setItem('rl_pendiente_' + usuario.id, JSON.stringify(estadoPendiente));
+
+  await actualizarSaldoDB(saldoActual);
+  await registrarTransaccion(usuario.id, 'apuesta_ruleta', -total, saldoActual - premio, 'Apuesta en Ruleta Americana');
+  if (premio > 0) {
+    await registrarTransaccion(usuario.id, 'premio_ruleta', premio, saldoActual, 'Premio Ruleta Americana - número ' + numeroGanador);
+  }
+  await registrarJugadaRuleta(usuario.id, { numeroGanador, totalApostado: total, totalPremio: premio, apuestas: apuestasActuales });
+  
+  pintarSaldo(); // Saldo ya actualizado en vivo
+
+  girarRuedaHasta(numeroGanador, () => {
     document.body.classList.remove('is-spinning');
 
-    let premio = 0;
-    Object.entries(apuestasActuales).forEach(([id, monto]) => {
-      const bet = BETS[id];
-      if (bet && bet.numeros.includes(numeroGanador)) premio += monto * (bet.mult + 1);
-    });
+    // Ya vimos el final, borramos el estado de emergencia
+    localStorage.removeItem('rl_pendiente_' + usuario.id);
 
-    if (premio > 0) {
-      saldoActual += premio;
-      await actualizarSaldoDB(saldoActual);
-      await registrarTransaccion(usuario.id, 'premio_ruleta', premio, saldoActual, 'Premio Ruleta Americana - número ' + numeroGanador);
-      mostrarPremioGigante(premio);
-    }
+    if (premio > 0) mostrarPremioGigante(premio);
 
-    await registrarJugadaRuleta(usuario.id, { numeroGanador, totalApostado: total, totalPremio: premio, apuestas: apuestasActuales });
-    
     actualizarHistorial(numeroGanador);
 
     const color = colorDeNumero(numeroGanador);
     const nombreColor = color === 'red' ? 'ROJO' : color === 'black' ? 'NEGRO' : 'VERDE';
     el('rl-resultado').textContent = `Salió el ${numeroGanador} (${nombreColor})`;
 
-    pintarSaldo();
-    limpiarMesa();
+    limpiarMesa(); // Borramos fichas para el próximo tiro, pero Repetir sigue funcionando porque usamos ultimaJugada
     girando = false;
     actualizarResumen();
-
 
     const celdaGanadora = document.getElementById('cell-s-' + numeroGanador);
     if (celdaGanadora) {
       celdaGanadora.classList.add('winner-blink');
-      setTimeout(() => {
-        celdaGanadora.classList.remove('winner-blink');
-      }, 3000);
+      setTimeout(() => celdaGanadora.classList.remove('winner-blink'), 3000);
     }
   });
 }
@@ -379,6 +481,7 @@ function repetirApuesta() {
 function actualizarHistorial(num) {
   historialNumeros.unshift(num);
   if (historialNumeros.length > 20) historialNumeros.pop();
+  if (usuario) localStorage.setItem('rl_hist_nums_' + usuario.id, JSON.stringify(historialNumeros));
   
   const divHistorial = el('rl-historial');
   divHistorial.innerHTML = '';
@@ -390,30 +493,25 @@ function actualizarHistorial(num) {
     divHistorial.appendChild(span);
   });
 
-  // Calcular Calientes
   const frecuencias = {};
   historialNumeros.forEach(n => frecuencias[n] = (frecuencias[n] || 0) + 1);
   const ordenados = Object.entries(frecuencias).sort((a,b) => b[1] - a[1]);
   const calientes = ordenados.slice(0, 3).map(x => x[0]);
   
   const divCalientes = el('rl-calientes');
-  if (calientes.length > 0) {
-    divCalientes.innerHTML = calientes.map(n => `<span class="stat-hot">${n}</span>`).join(' - ');
-  }
+  if (calientes.length > 0) divCalientes.innerHTML = calientes.map(n => `<span class="stat-hot">${n}</span>`).join(' - ');
 }
 
-// ===== Jugadas Guardadas (Memoria Local) =====
+// ===== Jugadas Guardadas =====
 function obtenerJugadasLocales() {
   if (!usuario) return [];
-  const key = 'ruleta_jugadas_' + usuario.id;
-  const datos = localStorage.getItem(key);
+  const datos = localStorage.getItem('ruleta_jugadas_' + usuario.id);
   return datos ? JSON.parse(datos) : [];
 }
 function guardarJugadasLocales(jugadas) {
   if (!usuario) return;
   localStorage.setItem('ruleta_jugadas_' + usuario.id, JSON.stringify(jugadas));
 }
-
 function renderizarJugadasGuardadas() {
   const list = el('rl-jugadas-guardadas');
   list.innerHTML = '';
@@ -426,45 +524,35 @@ function renderizarJugadasGuardadas() {
   jugadas.forEach((j, index) => {
     const div = document.createElement('div');
     div.className = 'jugada-item';
-    
     const texto = document.createElement('span');
     texto.textContent = j.nombre;
     texto.style.flexGrow = '1';
     texto.addEventListener('click', () => cargarJugada(j.apuestas));
 
     const btnDel = document.createElement('button');
-    btnDel.className = 'jugada-btn-del';
-    btnDel.textContent = 'X';
-    btnDel.addEventListener('click', (e) => {
-      e.stopPropagation();
-      eliminarJugada(index);
-    });
+    btnDel.className = 'jugada-btn-del'; btnDel.textContent = 'X';
+    btnDel.addEventListener('click', (e) => { e.stopPropagation(); eliminarJugada(index); });
 
-    div.appendChild(texto);
-    div.appendChild(btnDel);
+    div.appendChild(texto); div.appendChild(btnDel);
     list.appendChild(div);
   });
 }
-
 function guardarJugadaActual() {
   const nombre = el('rl-nombre-jugada').value.trim();
   if (!nombre) { mostrarAviso('Ponele un nombre a tu jugada'); return; }
   if (Object.keys(apuestas).length === 0) { mostrarAviso('Poné fichas en la mesa primero'); return; }
-  
   const jugadas = obtenerJugadasLocales();
   jugadas.push({ nombre, apuestas: { ...apuestas } });
   guardarJugadasLocales(jugadas);
   el('rl-nombre-jugada').value = '';
   renderizarJugadasGuardadas();
 }
-
 function eliminarJugada(index) {
   const jugadas = obtenerJugadasLocales();
   jugadas.splice(index, 1);
   guardarJugadasLocales(jugadas);
   renderizarJugadasGuardadas();
 }
-
 function cargarJugada(apuestasGuardadas) {
   if (girando) return;
   apuestas = { ...apuestasGuardadas };
@@ -480,17 +568,35 @@ function pintarSaldo() { el('rl-saldo').textContent = formatMoney(saldoActual); 
 function mostrarAviso(msg) {
   const a = el('rl-aviso');
   a.textContent = msg; a.classList.remove('hidden');
-  setTimeout(() => a.classList.add('hidden'), 3500);
+  setTimeout(() => a.classList.add('hidden'), 5000);
 }
 function bloquearJuego(motivo) {
   el('rl-aviso').textContent = motivo; el('rl-aviso').classList.remove('hidden');
   el('rl-girar').disabled = true;
-  document.querySelectorAll('.rl-cell, .rl-hotspot').forEach((c) => c.style.pointerEvents = 'none');
+  document.querySelectorAll('.rl-cell, .rl-hotspot, .rl-ficha').forEach((c) => c.style.pointerEvents = 'none');
 }
+
+// Modal Premio Auto-ocultable y por Clic
+let modalPremioTimer = null;
 function mostrarPremioGigante(monto) {
   el('rl-premio-monto').textContent = formatMoney(monto);
-  el('rl-modal-premio').classList.remove('hidden');
+  const modal = el('rl-modal-premio');
+  modal.classList.remove('hidden');
+  
+  clearTimeout(modalPremioTimer);
+  modalPremioTimer = setTimeout(() => modal.classList.add('hidden'), 5000);
 }
+
+// Cerrar modales con clic en la pantalla oscura (overlay)
+document.querySelectorAll('.rl-modal-overlay').forEach(modal => {
+  modal.addEventListener('click', (e) => {
+     // Verifica que tocó el fondo oscuro y no el cuadro de adentro
+     if (e.target === modal) {
+         modal.classList.add('hidden');
+         if(modal.id === 'rl-modal-premio') clearTimeout(modalPremioTimer);
+     }
+  });
+});
 
 let resizeTimer = null;
 window.addEventListener('resize', () => {
@@ -506,12 +612,7 @@ window.addEventListener('resize', () => {
 
 // ===== Init =====
 async function init() {
-  // Retrasamos unos ms la construcción inicial para asegurarnos que CSS calculó anchos
-  setTimeout(() => {
-    construirRueda(); 
-    construirMesa(); 
-    actualizarResumen();
-  }, 50);
+  setTimeout(() => { construirRueda(); construirMesa(); actualizarResumen(); }, 50);
 
   el('rl-fichas').addEventListener('click', (e) => {
     const btn = e.target.closest('.rl-ficha');
@@ -522,12 +623,16 @@ async function init() {
   });
   el('rl-limpiar').addEventListener('click', limpiarMesa);
   el('rl-repetir').addEventListener('click', repetirApuesta);
+  el('rl-duplicar').addEventListener('click', duplicarApuesta);
   el('rl-girar').addEventListener('click', girar);
   el('rl-btn-guardar').addEventListener('click', guardarJugadaActual);
   
   el('rl-btn-info').addEventListener('click', () => el('rl-modal-info').classList.remove('hidden'));
   el('rl-btn-cerrar-info').addEventListener('click', () => el('rl-modal-info').classList.add('hidden'));
-  el('rl-btn-cerrar-premio').addEventListener('click', () => el('rl-modal-premio').classList.add('hidden'));
+  el('rl-btn-cerrar-premio').addEventListener('click', () => {
+      el('rl-modal-premio').classList.add('hidden');
+      clearTimeout(modalPremioTimer);
+  });
 
   const { data: authData } = await supabaseClient.auth.getUser();
   usuario = authData && authData.user;
@@ -553,6 +658,23 @@ async function init() {
   saldoActual = Number(perfil.saldo) || 0;
   pintarSaldo();
   renderizarJugadasGuardadas();
+
+  // Recuperar historial previo
+  const histLocal = localStorage.getItem('rl_hist_nums_' + usuario.id);
+  if (histLocal) {
+    historialNumeros = JSON.parse(histLocal);
+    // Para renderizarlo bien lo pasamos por actualizar, reinsertando
+    const h = [...historialNumeros]; historialNumeros = []; h.reverse().forEach(actualizarHistorial);
+  }
+
+  // RECUPERAR GIRO PENDIENTE SI SALIÓ DE LA APP MIENTRAS GIRABA
+  const pendiente = localStorage.getItem('rl_pendiente_' + usuario.id);
+  if (pendiente) {
+     const p = JSON.parse(pendiente);
+     mostrarAviso(`Mientras no estabas, la ruleta frenó en el ${p.numeroGanador}. ${p.premio > 0 ? '¡Ganaste $'+p.premio+'!' : 'No hubo premio en esa mano.'}`);
+     actualizarHistorial(p.numeroGanador);
+     localStorage.removeItem('rl_pendiente_' + usuario.id);
+  }
 }
 
 document.addEventListener('DOMContentLoaded', init);

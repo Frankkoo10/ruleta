@@ -10,17 +10,14 @@
 <body>
   <header class="rl-top">
     <div class="rl-top-left">
-      <!-- PONER ACÁ TU PNG DEL LOGO DEL CASINO -->
       <a href="https://frankkoo10.github.io/casinou/" class="rl-back-img">
         <img src="logo.png" alt="Volver al casino" class="img-logo">
       </a>
-      <!-- PONER ACÁ TU PNG DEL BOTÓN DE INFO (!) -->
       <button id="rl-btn-info" class="rl-btn-img">
         <img src="info.png" alt="Info Pagos" class="img-info">
       </button>
     </div>
     
-    <!-- PONER ACÁ TU PNG DEL TÍTULO DE LA RULETA -->
     <div class="rl-title-container">
       <img src="titulo_ruleta.png" alt="Ruleta Americana" class="img-titulo">
     </div>
@@ -33,7 +30,7 @@
 
   <main class="rl-main">
     
-    <!-- Contenedor Izquierdo: Estadísticas (Nuevo) -->
+    <!-- Estadísticas -->
     <aside class="rl-sidebar-left">
       <div class="rl-panel">
         <h3>Historial</h3>
@@ -46,7 +43,7 @@
       </div>
     </aside>
 
-    <!-- Contenedor Central: Ruleta y Mesa -->
+    <!-- Ruleta y Mesa -->
     <div class="rl-game-area">
       <div id="rl-aviso" class="rl-aviso hidden"></div>
 
@@ -90,17 +87,17 @@
           <div class="rl-botones">
             <button type="button" id="rl-limpiar" class="btn-secundario">Limpiar</button>
             <button type="button" id="rl-repetir" class="btn-secundario">Repetir</button>
+            <button type="button" id="rl-duplicar" class="btn-secundario">X2</button>
             <button type="button" id="rl-girar" class="btn-primary">GIRAR</button>
           </div>
         </div>
       </section>
     </div>
 
-    <!-- Contenedor Derecho: Jugadas Guardadas -->
+    <!-- Jugadas Guardadas -->
     <aside class="rl-sidebar-right">
       <div class="rl-panel">
         <h3>Mis Jugadas</h3>
-        <!-- El box ahora está en columna para que no se desborde -->
         <div class="rl-save-box">
           <input type="text" id="rl-nombre-jugada" placeholder="Nombre de jugada...">
           <button id="rl-btn-guardar" class="btn-secundario btn-small">Guardar Mesa</button>
@@ -110,7 +107,7 @@
     </aside>
   </main>
 
-  <!-- Modal de Ganancia Gigante -->
+  <!-- Modal Premio -->
   <div id="rl-modal-premio" class="rl-modal-overlay hidden">
     <div class="rl-modal-content win-modal">
       <h2>¡GANASTE!</h2>
@@ -119,7 +116,7 @@
     </div>
   </div>
 
-  <!-- Modal de Info de Pagos -->
+  <!-- Modal Info -->
   <div id="rl-modal-info" class="rl-modal-overlay hidden">
     <div class="rl-modal-content">
       <h2>Formas de Pago</h2>

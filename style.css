@@ -61,7 +61,7 @@ body {
 .rl-stats-list { text-align: center; font-size: 0.85rem; color: #ddd; }
 .stat-hot { color: #ff4757; font-weight: bold; margin: 0 5px; font-size: 1.1rem; }
 
-/* Inputs y Jugadas - Solución al desborde */
+/* Inputs y Jugadas */
 .rl-save-box { display: flex; flex-direction: column; gap: 8px; margin-bottom: 15px; }
 .rl-save-box input { width: 100%; padding: 8px; border-radius: 5px; border: 1px solid var(--vt-bright); background: #1a0930; color: #fff; text-align: center;}
 .btn-small { padding: 8px 12px; font-size: 0.85rem; width: 100%; }
@@ -73,7 +73,7 @@ body {
 .rl-aviso { background: #4a1414; border: 1px solid #c0392b; color: #ffdada; padding: 10px; border-radius: 8px; text-align: center; width: 100%; font-size: 0.9rem; }
 .hidden { display: none !important; }
 
-/* RUEDA 3D - Tamaño ajustado para no hacer scroll */
+/* RUEDA 3D */
 .rl-wheel-zone { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; }
 .rl-wheel-wrap { position: relative; width: 290px; height: 290px; perspective: 900px; }
 .rl-pointer { position: absolute; top: -6px; left: 50%; transform: translateX(-50%); width: 0; height: 0; border-left: 10px solid transparent; border-right: 10px solid transparent; border-top: 16px solid #f2c14e; z-index: 10; filter: drop-shadow(0 2px 2px rgba(0,0,0,.6)); }
@@ -93,9 +93,9 @@ body {
 .rl-mesa-zone { display: flex; flex-direction: column; gap: 12px; align-items: center; width: 100%; max-width: 800px; }
 .rl-mesa {
   position: relative; display: grid; grid-template-columns: 50px repeat(12, 1fr) 40px; 
-  grid-auto-rows: 35px; /* Filas un poco más chatas para ahorrar alto vertical */
-  gap: 2px; background: #0c3d24; padding: 8px; border-radius: 10px;
+  grid-auto-rows: 35px; gap: 2px; background: #0c3d24; padding: 8px; border-radius: 10px;
   border: 3px solid var(--gold-dark); box-shadow: 0 8px 24px rgba(0,0,0,.4); width: 100%; 
+  user-select: none;
 }
 .rl-cell { background: #14532d; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 0.85rem; font-weight: 600; border-radius: 3px; cursor: pointer; user-select: none; position: relative; transition: filter .15s; }
 .rl-cell:hover { filter: brightness(1.25); }
@@ -109,13 +109,24 @@ body {
 .rl-hotspot:hover { background: rgba(242, 193, 78, 0.45); box-shadow: 0 0 8px rgba(242, 193, 78, 0.9); }
 .rl-hotspot-linea { border-radius: 4px; }
 
-/* Fichas apostadas en mesa */
+/* Fichas apostadas (Permitir arrastre) */
 .rl-chip-stack {
   position: absolute; transform: translate(-50%, -50%); background: radial-gradient(circle at 35% 30%, #a450ff, #5b10b3, #2a005e);
   color: #ffde59; font-size: 0.55rem; font-weight: 800; border-radius: 50%; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center;
-  border: 2px solid var(--gold); box-shadow: inset 0 0 3px #ffde59, 0 3px 6px rgba(0,0,0,0.8); pointer-events: none; z-index: 12; animation: rl-pop-chip 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  border: 2px solid var(--gold); box-shadow: inset 0 0 3px #ffde59, 0 3px 6px rgba(0,0,0,0.8); z-index: 12; animation: rl-pop-chip 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  pointer-events: auto; cursor: grab; touch-action: none;
 }
+.rl-chip-stack:active { cursor: grabbing; }
 @keyframes rl-pop-chip { 0% { transform: translate(-50%, -50%) scale(0.4); opacity: 0; } 100% { transform: translate(-50%, -50%) scale(1); opacity: 1; } }
+
+/* CLON PARA ARRASTRAR LA FICHA (Drag and Drop) */
+.chip-clone {
+  position: fixed; pointer-events: none; z-index: 9999;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 35% 30%, #a450ff, #5b10b3, #2a005e);
+  color: #ffde59; font-size: 0.55rem; font-weight: 800; border-radius: 50%; width: 22px; height: 22px; display: flex; align-items: center; justify-content: center;
+  border: 2px solid var(--gold); box-shadow: 0 8px 16px rgba(0,0,0,0.8);
+}
 
 /* CONTROLES */
 .rl-controles { width: 100%; display: flex; flex-direction: column; gap: 12px; align-items: center; }
@@ -154,8 +165,8 @@ body {
 .btn-secundario { background: linear-gradient(180deg, #3a1b63, #22103e); color: #f2e9dc; border: 1px solid var(--vt-bright); }
 
 /* Modales */
-.rl-modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1000; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(5px); }
-.rl-modal-content { background: radial-gradient(circle at top, #3a1b63, #1a0930); border: 2px solid var(--gold); border-radius: 15px; padding: 25px; width: 90%; max-width: 450px; text-align: center; color: #fff; box-shadow: 0 10px 40px rgba(242,193,78,0.3); }
+.rl-modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.85); z-index: 1000; display: flex; align-items: center; justify-content: center; backdrop-filter: blur(5px); cursor: pointer; }
+.rl-modal-content { background: radial-gradient(circle at top, #3a1b63, #1a0930); border: 2px solid var(--gold); border-radius: 15px; padding: 25px; width: 90%; max-width: 450px; text-align: center; color: #fff; box-shadow: 0 10px 40px rgba(242,193,78,0.3); cursor: default; }
 .rl-modal-content h2 { color: var(--gold); margin-top: 0; }
 .rl-modal-content ul { text-align: left; line-height: 1.6; font-size: 0.9rem; }
 .win-modal h2 { font-size: 2.2rem; text-shadow: 0 0 20px var(--gold); animation: pulse 1s infinite alternate; }
@@ -165,72 +176,31 @@ body {
 
 /* DISEÑO RESPONSIVO PARA CELULARES Y TABLETS */
 @media (max-width: 1000px) {
-  .rl-main {
-    grid-template-columns: 1fr;
-    padding: 10px;
-    gap: 25px;
-  }
-  /* En celu, la ruleta y mesa van primero, el historial segundo y guardar tercero */
+  .rl-main { grid-template-columns: 1fr; padding: 10px; gap: 25px; }
   .rl-game-area { order: 1; }
   .rl-sidebar-left { order: 2; display: grid; grid-template-columns: 1fr 1fr; gap: 10px;}
   .rl-sidebar-right { order: 3; }
-  
   .rl-mesa { grid-template-columns: 40px repeat(12, minmax(26px,1fr)) 34px; grid-auto-rows: 30px; }
   .rl-cell { font-size: 0.65rem; }
   .rl-wheel-wrap { width: 260px; height: 260px; }
   .img-titulo { height: 35px; }
 }
-
 @media (max-width: 600px) {
-    .rl-sidebar-left { grid-template-columns: 1fr; } /* Apilar también en celulares muy chicos */
+    .rl-sidebar-left { grid-template-columns: 1fr; }
 }
-/* ========================================= */
-/* EFECTOS DE GIRO Y NÚMERO GANADOR          */
-/* ========================================= */
 
 /* Ocultar la mesa y los paneles laterales al girar */
 body.is-spinning .rl-sidebar-left,
 body.is-spinning .rl-sidebar-right,
-body.is-spinning .rl-mesa-zone {
-  display: none !important;
-}
+body.is-spinning .rl-mesa-zone { display: none !important; }
+body.is-spinning .rl-main { display: flex; justify-content: center; align-items: center; min-height: 60vh; }
+body.is-spinning .rl-wheel-wrap { transform: scale(1.5); transition: transform 0.6s ease-in-out; }
 
-/* Centrar y agrandar la ruleta en modo giro */
-body.is-spinning .rl-main {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 60vh;
-}
+@media (max-width: 1000px) { body.is-spinning .rl-wheel-wrap { transform: scale(1.3); } }
 
-body.is-spinning .rl-wheel-wrap {
-  transform: scale(1.5);
-  transition: transform 0.6s ease-in-out;
-}
-
-/* Ajuste específico para celulares y tablets */
-@media (max-width: 1000px) {
-  body.is-spinning .rl-wheel-wrap {
-    transform: scale(1.3);
-  }
-}
-
-/* Efecto de titileo/brillo para el casillero ganador */
-.winner-blink {
-  animation: parpadeo 0.5s ease-in-out 6; /* 0.5 seg x 6 veces = 3 segundos */
-  z-index: 20;
-}
-
+/* Parpadeo celda ganadora */
+.winner-blink { animation: parpadeo 0.5s ease-in-out 6; z-index: 20; }
 @keyframes parpadeo {
-  0%, 100% { 
-    filter: brightness(1); 
-    transform: scale(1); 
-  }
-  50% { 
-    filter: brightness(1.5); 
-    transform: scale(1.25); 
-    background-color: var(--gold); 
-    color: #000; 
-    box-shadow: 0 0 20px 5px var(--gold); 
-  }
+  0%, 100% { filter: brightness(1); transform: scale(1); }
+  50% { filter: brightness(1.5); transform: scale(1.25); background-color: var(--gold); color: #000; box-shadow: 0 0 20px 5px var(--gold); }
 }
