@@ -29,9 +29,10 @@ function construirMesa() {
   BETS = {};
   const refs = [];
 
-  function celda(texto, claseColor, betId, numeros, mult, gridCol, gridRow) {
+function celda(texto, claseColor, betId, numeros, mult, gridCol, gridRow) {
     const div = document.createElement('div');
     div.className = 'rl-cell ' + claseColor;
+    div.id = 'cell-' + betId; 
     div.innerHTML = `<span>${texto}</span>`;
     div.style.gridColumn = gridCol;
     div.style.gridRow = gridRow;
@@ -305,6 +306,7 @@ async function girar() {
 
   girando = true; el('rl-girar').disabled = true;
   el('rl-resultado').textContent = 'Girando...';
+  document.body.classList.add('is-spinning');
 
   ultimaJugada = { ...apuestas };
   const apuestasActuales = { ...apuestas };
@@ -319,6 +321,9 @@ async function girar() {
   const numeroGanador = ORDEN_RUEDA[buf[0] % ORDEN_RUEDA.length];
 
   girarRuedaHasta(numeroGanador, async () => {
+    
+    document.body.classList.remove('is-spinning');
+
     let premio = 0;
     Object.entries(apuestasActuales).forEach(([id, monto]) => {
       const bet = BETS[id];
@@ -334,7 +339,6 @@ async function girar() {
 
     await registrarJugadaRuleta(usuario.id, { numeroGanador, totalApostado: total, totalPremio: premio, apuestas: apuestasActuales });
     
-    // Actualizar paneles laterales
     actualizarHistorial(numeroGanador);
 
     const color = colorDeNumero(numeroGanador);
@@ -345,6 +349,15 @@ async function girar() {
     limpiarMesa();
     girando = false;
     actualizarResumen();
+
+
+    const celdaGanadora = document.getElementById('cell-s-' + numeroGanador);
+    if (celdaGanadora) {
+      celdaGanadora.classList.add('winner-blink');
+      setTimeout(() => {
+        celdaGanadora.classList.remove('winner-blink');
+      }, 3000);
+    }
   });
 }
 
