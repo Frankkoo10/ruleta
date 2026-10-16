@@ -1,4 +1,3 @@
-// ===== Configuración del cilindro (ruleta americana, 38 casilleros) =====
 const ORDEN_RUEDA = ['0','28','9','26','30','11','7','20','32','17','5','22','34','15','3','24','36',
   '13','1','00','27','10','25','29','12','8','19','31','18','6','21','33','16','4','23','35','14','2'];
 const ROJOS = new Set(['1','3','5','7','9','12','14','16','18','19','21','23','25','27','30','32','34','36']);
@@ -8,8 +7,6 @@ function colorDeNumero(n) {
   if (n === '0' || n === '00') return 'green';
   return ROJOS.has(n) ? 'red' : 'black';
 }
-
-// ===== Estado =====
 let usuario = null;
 let perfil = null;
 let saldoActual = 0;
@@ -21,8 +18,6 @@ let BETS = {};
 let historialNumeros = [];
 
 const el = (id) => document.getElementById(id);
-
-// ===== Construcción de la mesa =====
 function construirMesa() {
   const mesa = el('rl-mesa');
   mesa.innerHTML = '';
@@ -109,15 +104,13 @@ function construirHotspots(mesa, celdaNum, numMap, celda00, celda0) {
   function agregar(id, numeros, mult, x, y, w, h, forma) {
     const hs = document.createElement('div');
     hs.className = 'rl-hotspot rl-hotspot-' + forma;
-    hs.dataset.bet = id; // Clave para el Drag & Drop
+    hs.dataset.bet = id;
     hs.style.left = x + 'px'; hs.style.top = y + 'px'; hs.style.width = w + 'px'; hs.style.height = h + 'px';
     hs.title = numeros.join('-');
     hs.addEventListener('click', (e) => { e.stopPropagation(); onClickApuesta(id); });
     capaHot.appendChild(hs);
     BETS[id] = { numeros, mult, punto: { x: x + w / 2, y: y + h / 2 } };
   }
-
-  // Splits, Corners, etc...
   for (let c = 0; c < 12; c++) {
     for (let f = 0; f < 2; f++) {
       const ra = rect(celdaNum[c + '-' + f]), rb = rect(celdaNum[c + '-' + (f + 1)]);
@@ -155,8 +148,6 @@ function construirHotspots(mesa, celdaNum, numMap, celda00, celda0) {
 
   mesa.appendChild(capaHot); mesa.appendChild(capaFichas);
 }
-
-// ===== Lógica de Apuestas y Límites =====
 function obtenerLimite(betId, bet) {
   if (bet.mult === 35) return 20000;
   if (betId === 'red' || betId === 'black' || betId.startsWith('c-')) return Infinity;
@@ -197,8 +188,6 @@ function pintarFicha(betId) {
     stack.dataset.bet = betId;
     stack.style.left = bet.punto.x + 'px';
     stack.style.top = bet.punto.y + 'px';
-    
-    // Eventos para arrastrar (Drag and Drop)
     stack.addEventListener('pointerdown', iniciarArrastreFicha);
     
     capa.appendChild(stack);
@@ -209,8 +198,6 @@ function pintarFicha(betId) {
   else if (monto >= 1000) txt = (monto/1000).toFixed(1).replace('.0','') + 'k';
   stack.textContent = txt;
 }
-
-// ===== ARRASTRE DE FICHAS (Drag and drop cross-device) =====
 let dragClone = null;
 let dragBetId = null;
 
@@ -246,8 +233,6 @@ function onPointerUp(e) {
   document.removeEventListener('pointerup', onPointerUp);
   
   if (!dragClone) return;
-  
-  // Buscar qué hay abajo (ocultamos el clon un ms para ver atrás)
   dragClone.style.display = 'none';
   const elem = document.elementFromPoint(e.clientX, e.clientY);
   
@@ -274,7 +259,6 @@ function onPointerUp(e) {
          }
      }
   } else if (!elem || !elem.closest('.rl-mesa')) {
-     // Si la tira fuera de la mesa, se elimina
      delete apuestas[dragBetId]; 
   }
   
@@ -309,8 +293,6 @@ function duplicarApuesta() {
   const total = totalApostado();
   if (total === 0) { mostrarAviso('No tenés fichas en la mesa para duplicar.'); return; }
   if (total * 2 > saldoActual) { mostrarAviso('No te alcanza el saldo para duplicar.'); return; }
-  
-  // Validar límites
   let limiteSuperado = false;
   for (const [id, monto] of Object.entries(apuestas)) {
      if (monto * 2 > obtenerLimite(id, BETS[id])) limiteSuperado = true;
@@ -323,8 +305,6 @@ function duplicarApuesta() {
   Object.keys(apuestas).forEach(pintarFicha);
   actualizarResumen();
 }
-
-// ===== Rueda 3D Dinámica =====
 function construirRueda() {
   const wheel = el('rl-wheel');
   wheel.innerHTML = '';
@@ -394,8 +374,6 @@ function girarRuedaHasta(numeroGanador, callback) {
   }
   requestAnimationFrame(frame);
 }
-
-// ===== Flujo principal (Modificado para guardado de recargas) =====
 async function girar() {
   if (girando) return;
   const total = totalApostado();
@@ -410,8 +388,6 @@ async function girar() {
 
   ultimaJugada = { ...apuestas };
   const apuestasActuales = { ...apuestas };
-
-  // CALCULAR MATEMÁTICA ANTES DE GIRAR PARA PREVENIR ERRORES SI CIERRAN LA PÁGINA
   const buf = new Uint32Array(1);
   crypto.getRandomValues(buf);
   const numeroGanador = ORDEN_RUEDA[buf[0] % ORDEN_RUEDA.length];
@@ -422,27 +398,19 @@ async function girar() {
     if (bet && bet.numeros.includes(numeroGanador)) premio += monto * (bet.mult + 1);
   });
 
-  saldoActual = saldoActual - total + premio; // Saldo final resuelto
-
-  // Guardamos en local un estado de "Giro Pendiente"
-  const estadoPendiente = { numeroGanador, premio, timestamp: Date.now() };
+  const saldoAnterior = saldoActual;
+  const estadoPendiente = { numeroGanador, premio, total, timestamp: Date.now() };
   localStorage.setItem('rl_pendiente_' + usuario.id, JSON.stringify(estadoPendiente));
 
-  await actualizarSaldoDB(saldoActual);
-  await registrarTransaccion(usuario.id, 'apuesta_ruleta', -total, saldoActual - premio, 'Apuesta en Ruleta Americana');
-  if (premio > 0) {
-    await registrarTransaccion(usuario.id, 'premio_ruleta', premio, saldoActual, 'Premio Ruleta Americana - número ' + numeroGanador);
-  }
-  await registrarJugadaRuleta(usuario.id, { numeroGanador, totalApostado: total, totalPremio: premio, apuestas: apuestasActuales });
-  
-  pintarSaldo(); // Saldo ya actualizado en vivo
-
-  girarRuedaHasta(numeroGanador, () => {
+  girarRuedaHasta(numeroGanador, async () => {
     document.body.classList.remove('is-spinning');
-
-    // Ya vimos el final, borramos el estado de emergencia
+    saldoActual = saldoAnterior - total + premio;
+    await actualizarSaldoDB(saldoActual);
+    await registrarTransaccion(usuario.id, 'apuesta_ruleta', -total, saldoAnterior - total, 'Apuesta en Ruleta Americana');
+    if (premio > 0) await registrarTransaccion(usuario.id, 'premio_ruleta', premio, saldoActual, 'Premio Ruleta Americana - número ' + numeroGanador);
+    await registrarJugadaRuleta(usuario.id, { numeroGanador, totalApostado: total, totalPremio: premio, apuestas: apuestasActuales });
+    pintarSaldo();
     localStorage.removeItem('rl_pendiente_' + usuario.id);
-
     if (premio > 0) mostrarPremioGigante(premio);
 
     actualizarHistorial(numeroGanador);
@@ -451,7 +419,7 @@ async function girar() {
     const nombreColor = color === 'red' ? 'ROJO' : color === 'black' ? 'NEGRO' : 'VERDE';
     el('rl-resultado').textContent = `Salió el ${numeroGanador} (${nombreColor})`;
 
-    limpiarMesa(); // Borramos fichas para el próximo tiro, pero Repetir sigue funcionando porque usamos ultimaJugada
+    limpiarMesa();
     girando = false;
     actualizarResumen();
 
@@ -476,8 +444,6 @@ function repetirApuesta() {
   Object.keys(apuestas).forEach((id) => { if (BETS[id]) pintarFicha(id); });
   actualizarResumen();
 }
-
-// ===== Historial y Estadísticas =====
 function actualizarHistorial(num) {
   historialNumeros.unshift(num);
   if (historialNumeros.length > 20) historialNumeros.pop();
@@ -501,8 +467,6 @@ function actualizarHistorial(num) {
   const divCalientes = el('rl-calientes');
   if (calientes.length > 0) divCalientes.innerHTML = calientes.map(n => `<span class="stat-hot">${n}</span>`).join(' - ');
 }
-
-// ===== Jugadas Guardadas =====
 function obtenerJugadasLocales() {
   if (!usuario) return [];
   const datos = localStorage.getItem('ruleta_jugadas_' + usuario.id);
@@ -561,8 +525,6 @@ function cargarJugada(apuestasGuardadas) {
   Object.keys(apuestas).forEach((id) => { if (BETS[id]) pintarFicha(id); });
   actualizarResumen();
 }
-
-// ===== Utilidades y Modales =====
 async function actualizarSaldoDB(nuevoSaldo) { await supabaseClient.from('perfiles').update({ saldo: nuevoSaldo }).eq('id', usuario.id); }
 function pintarSaldo() { el('rl-saldo').textContent = formatMoney(saldoActual); }
 function mostrarAviso(msg) {
@@ -575,8 +537,6 @@ function bloquearJuego(motivo) {
   el('rl-girar').disabled = true;
   document.querySelectorAll('.rl-cell, .rl-hotspot, .rl-ficha').forEach((c) => c.style.pointerEvents = 'none');
 }
-
-// Modal Premio Auto-ocultable y por Clic
 let modalPremioTimer = null;
 function mostrarPremioGigante(monto) {
   el('rl-premio-monto').textContent = formatMoney(monto);
@@ -586,11 +546,8 @@ function mostrarPremioGigante(monto) {
   clearTimeout(modalPremioTimer);
   modalPremioTimer = setTimeout(() => modal.classList.add('hidden'), 5000);
 }
-
-// Cerrar modales con clic en la pantalla oscura (overlay)
 document.querySelectorAll('.rl-modal-overlay').forEach(modal => {
   modal.addEventListener('click', (e) => {
-     // Verifica que tocó el fondo oscuro y no el cuadro de adentro
      if (e.target === modal) {
          modal.classList.add('hidden');
          if(modal.id === 'rl-modal-premio') clearTimeout(modalPremioTimer);
@@ -609,8 +566,6 @@ window.addEventListener('resize', () => {
     actualizarResumen();
   }, 250);
 });
-
-// ===== Init =====
 async function init() {
   setTimeout(() => { construirRueda(); construirMesa(); actualizarResumen(); }, 50);
 
@@ -658,16 +613,11 @@ async function init() {
   saldoActual = Number(perfil.saldo) || 0;
   pintarSaldo();
   renderizarJugadasGuardadas();
-
-  // Recuperar historial previo
   const histLocal = localStorage.getItem('rl_hist_nums_' + usuario.id);
   if (histLocal) {
     historialNumeros = JSON.parse(histLocal);
-    // Para renderizarlo bien lo pasamos por actualizar, reinsertando
     const h = [...historialNumeros]; historialNumeros = []; h.reverse().forEach(actualizarHistorial);
   }
-
-  // RECUPERAR GIRO PENDIENTE SI SALIÓ DE LA APP MIENTRAS GIRABA
   const pendiente = localStorage.getItem('rl_pendiente_' + usuario.id);
   if (pendiente) {
      const p = JSON.parse(pendiente);
